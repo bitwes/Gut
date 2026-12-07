@@ -28,9 +28,11 @@
 # shame on  you.
 const ARG_NOT_SET = '_*_argument_*_is_*_not_set_*_'
 
-# This hash holds the objects that are being watched, the signals that are being
-# watched, and an array of arrays that contains arguments that were passed
-# each time the signal was emitted.
+# This hash holds the instance ids of the objects that are being watched, the
+# signals that are being watched, and an array of arrays that contains
+# arguments that were passed each time the signal was emitted.  Freed objects
+# make unreliable Dictionary keys, so the objects themselves are kept in
+# _watched_objects.
 #
 # For example:
 #	_watched_signals => {
@@ -52,17 +54,25 @@ const ARG_NOT_SET = '_*_argument_*_is_*_not_set_*_'
 #	- some_signal on ref2 was never emitted.
 #	- other_signal on ref2 was emitted 3 times, each time with 3 parameters.
 var _watched_signals = {}
+var _watched_objects = {}
 var _lgr = GutUtils.get_logger()
 
+func _key(obj):
+	if(typeof(obj) == TYPE_OBJECT and is_instance_valid(obj)):
+		return obj.get_instance_id()
+	return null
+
 func _add_watched_signal(obj, name):
+	var key = _key(obj)
 	# SHORTCIRCUIT - ignore dupes
-	if(_watched_signals.has(obj) and _watched_signals[obj].has(name)):
+	if(is_watching(obj, name)):
 		return
 
-	if(!_watched_signals.has(obj)):
-		_watched_signals[obj] = {name:[]}
+	if(!_watched_signals.has(key)):
+		_watched_signals[key] = {name:[]}
+		_watched_objects[key] = obj
 	else:
-		_watched_signals[obj][name] = []
+		_watched_signals[key][name] = []
 	obj.connect(name,Callable(self,'_on_watched_signal').bind(obj,name))
 
 # This handles all the signals that are watched.  It supports up to 9 parameters
@@ -93,8 +103,8 @@ func _on_watched_signal(arg1=ARG_NOT_SET, arg2=ARG_NOT_SET, arg3=ARG_NOT_SET, \
 	var object = args[args.size() -1]
 	args.pop_back()
 
-	if(_watched_signals.has(object)):
-		_watched_signals[object][signal_name].append(args)
+	if(is_watching_object(object)):
+		_watched_signals[_key(object)][signal_name].append(args)
 	else:
 		_lgr.error(str("signal_watcher._on_watched_signal:  Got signal for unwatched object:  ", object, '::', signal_name))
 
@@ -136,7 +146,7 @@ func watch_signal(object, signal_name):
 func get_emit_count(object, signal_name):
 	var to_return = -1
 	if(is_watching(object, signal_name)):
-		to_return = _watched_signals[object][signal_name].size()
+		to_return = _watched_signals[_key(object)][signal_name].size()
 	return to_return
 
 func did_emit(object, signal_name=null):
@@ -154,7 +164,7 @@ func print_object_signals(object):
 func get_signal_parameters(object, signal_name, index=-1):
 	var params = null
 	if(is_watching(object, signal_name)):
-		var all_params = _watched_signals[object][signal_name]
+		var all_params = _watched_signals[_key(object)][signal_name]
 		if(all_params.size() > 0):
 			if(index == -1):
 				index = all_params.size() -1
@@ -162,25 +172,27 @@ func get_signal_parameters(object, signal_name, index=-1):
 	return params
 
 func is_watching_object(object):
-	return _watched_signals.has(object)
+	return _watched_signals.has(_key(object))
 
 func is_watching(object, signal_name):
-	return _watched_signals.has(object) and _watched_signals[object].has(signal_name)
+	return is_watching_object(object) and _watched_signals[_key(object)].has(signal_name)
 
 func clear():
-	for obj in _watched_signals:
+	for key in _watched_signals:
+		var obj = _watched_objects[key]
 		if(GutUtils.is_not_freed(obj)):
-			for signal_name in _watched_signals[obj]:
+			for signal_name in _watched_signals[key]:
 				obj.disconnect(signal_name, Callable(self,'_on_watched_signal'))
 	_watched_signals.clear()
+	_watched_objects.clear()
 
 # Returns a list of all the signal names that were emitted by the object.
 # If the object is not being watched then an empty list is returned.
 func get_signals_emitted(obj):
 	var emitted = []
 	if(is_watching_object(obj)):
-		for signal_name in _watched_signals[obj]:
-			if(_watched_signals[obj][signal_name].size() > 0):
+		for signal_name in _watched_signals[_key(obj)]:
+			if(_watched_signals[_key(obj)][signal_name].size() > 0):
 				emitted.append(signal_name)
 
 	return emitted
@@ -189,8 +201,8 @@ func get_signals_emitted(obj):
 func get_signal_summary(obj):
 	var emitted = {}
 	if(is_watching_object(obj)):
-		for signal_name in _watched_signals[obj]:
-			if(_watched_signals[obj][signal_name].size() > 0):
+		for signal_name in _watched_signals[_key(obj)]:
+			if(_watched_signals[_key(obj)][signal_name].size() > 0):
 				# maybe this could return parameters if any were sent.  should
 				# have an empty list if no parameters were ever sent to the
 				# signal.  Or this all just gets moved into print_signal_summary

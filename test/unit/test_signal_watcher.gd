@@ -240,6 +240,14 @@ func test_clearing_ignores_freed_objecdts():
 	gr.sw.clear()
 	pass_test('we got here')
 
+func test_clearing_handles_multiple_freed_objects():
+	for i in 5:
+		var so = SignalObject.new()
+		gr.sw.watch_signals(so)
+		so.free()
+	gr.sw.clear()
+	pass_test('we got here')
+
 # ####################
 # Get signals emitted
 # ####################
