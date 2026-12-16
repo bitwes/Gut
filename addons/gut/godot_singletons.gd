@@ -21,7 +21,7 @@ static var class_ref = [
 	JavaScriptBridge,
 	Marshalls,
 	NativeMenu,
-	NavigationMeshGenerator,
+	# excluded: NavigationMeshGenerator,
 	NavigationServer2D,
 	NavigationServer2DManager,
 	NavigationServer3D,

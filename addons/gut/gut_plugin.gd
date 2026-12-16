@@ -83,7 +83,7 @@ func _enter_tree():
 	if(days_since >= 1):
 		_check_for_update.update_detector.check_for_update_with_fetch(true)
 
-	_bottom_panel.set_interface(get_editor_interface())
+	_bottom_panel.set_interface(EditorInterface)
 	_bottom_panel.set_plugin(self)
 	_bottom_panel.load_shortcuts()
 
