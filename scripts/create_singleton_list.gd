@@ -14,6 +14,8 @@ var blacklist = [
 	"EditorInterface",
 	# This one generated an error
 	"GDScriptLanguageProtocol",
+	# Deprecated in Godot 4.7; NavigationServer2D and NavigationServer3D bake meshes now.
+	"NavigationMeshGenerator",
 ]
 
 var name_replacements = {
